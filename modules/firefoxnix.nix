@@ -11,5 +11,6 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = cfg.packages;
+    xdg.mime.defaultApplications = cfg.defaultApplications;
   };
 }

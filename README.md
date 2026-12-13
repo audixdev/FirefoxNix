@@ -111,7 +111,29 @@ It takes the same options as the NixOS module.
 | `programs.firefoxnix.enable` | `false` | Install the selected editions. |
 | `programs.firefoxnix.editions` | `[ "release" ]` | Any of `release`, `beta`, `devedition`, `nightly`, `esr`. |
 | `programs.firefoxnix.separateProfiles` | `true` | Open each edition in its own profile (see below). |
+| `programs.firefoxnix.defaultBrowser` | `null` | Edition to make the default browser, e.g. `"nightly"` (see below). |
 | `programs.firefoxnix.packages` | (read-only) | The packages installed for the selected editions. |
+
+### Default browser
+
+Set `defaultBrowser` to one of your `editions` to open web links and HTML files
+in it:
+
+```nix
+programs.firefoxnix = {
+  enable = true;
+  editions = [ "release" "nightly" ];
+  defaultBrowser = "nightly";
+};
+```
+
+This sets the default application for `http`, `https`, `text/html` and
+`application/xhtml+xml` to that edition's desktop file (`firefox-nightly.desktop`
+here): through `xdg.mime.defaultApplications` on NixOS, and
+`xdg.mimeApps.defaultApplications` in Home Manager, which also turns on
+`xdg.mimeApps.enable` so Home Manager writes `~/.config/mimeapps.list`. A
+default you picked in your desktop's settings lives in that same file and wins
+over the NixOS one.
 
 ### Profiles
 

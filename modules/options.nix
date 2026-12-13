@@ -45,12 +45,51 @@ in
       '';
     };
 
+    defaultBrowser = lib.mkOption {
+      type = lib.types.nullOr (lib.types.enum (builtins.attrNames self.lib.editions));
+      default = null;
+      example = "nightly";
+      description = ''
+        Edition to make the default browser, for web links and HTML files. It
+        must also be listed in `editions`. Leave it `null` to leave the
+        default browser alone.
+      '';
+    };
+
+    defaultApplications = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      internal = true;
+      readOnly = true;
+      description = "MIME type -> desktop file entries for `defaultBrowser`.";
+    };
+
     packages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       readOnly = true;
       description = "The packages installed for the selected editions.";
     };
   };
+
+  config.assertions = [
+    {
+      assertion =
+        !cfg.enable || cfg.defaultBrowser == null || builtins.elem cfg.defaultBrowser cfg.editions;
+      message = ''
+        programs.firefoxnix.defaultBrowser is "${toString cfg.defaultBrowser}", but that edition is
+        not in programs.firefoxnix.editions. Add it there too.
+      '';
+    }
+  ];
+
+  # Each edition installs its own desktop file, named after its command.
+  config.programs.firefoxnix.defaultApplications = lib.optionalAttrs (cfg.defaultBrowser != null) (
+    lib.genAttrs [
+      "text/html"
+      "application/xhtml+xml"
+      "x-scheme-handler/http"
+      "x-scheme-handler/https"
+    ] (_: [ "${self.lib.editions.${cfg.defaultBrowser}}.desktop" ])
+  );
 
   config.programs.firefoxnix.packages = map (
     edition:

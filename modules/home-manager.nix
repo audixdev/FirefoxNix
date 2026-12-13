@@ -9,7 +9,15 @@ in
 {
   imports = [ (import ./options.nix self) ];
 
-  config = lib.mkIf cfg.enable {
-    home.packages = cfg.packages;
-  };
+  config = lib.mkIf cfg.enable (
+    lib.mkMerge [
+      { home.packages = cfg.packages; }
+      (lib.mkIf (cfg.defaultBrowser != null) {
+        # defaultApplications does nothing unless Home Manager manages
+        # mimeapps.list.
+        xdg.mimeApps.enable = lib.mkDefault true;
+        xdg.mimeApps.defaultApplications = cfg.defaultApplications;
+      })
+    ]
+  );
 }

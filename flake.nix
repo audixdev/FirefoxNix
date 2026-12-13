@@ -103,6 +103,7 @@
                     programs.firefoxnix = {
                       enable = true;
                       editions = all;
+                      defaultBrowser = "nightly";
                     };
                     boot.loader.grub.enable = false;
                     fileSystems."/" = {
@@ -117,12 +118,13 @@
               installed = map lib.getName config.environment.systemPackages;
             in
             assert lib.all (pkg: builtins.elem (lib.getName pkg) installed) expected;
+            assert config.xdg.mime.defaultApplications."x-scheme-handler/https" == "firefox-nightly.desktop";
             pkgs.runCommand "firefoxnix-module-check" { } ''
               # Force the whole system to evaluate, without building it.
               echo ${builtins.unsafeDiscardStringContext config.system.build.toplevel.drvPath} > $out
             '';
 
-          # Evaluate the Home Manager module against a stub of the one option it
+          # Evaluate the Home Manager module against stubs of the options it
           # sets, so mistakes fail `nix flake check` without depending on Home
           # Manager itself.
           home-manager-module =
@@ -132,9 +134,23 @@
                 modules = [
                   self.homeModules.default
                   {
-                    options.home.packages = lib.mkOption {
-                      type = lib.types.listOf lib.types.package;
-                      default = [ ];
+                    options = {
+                      home.packages = lib.mkOption {
+                        type = lib.types.listOf lib.types.package;
+                        default = [ ];
+                      };
+                      assertions = lib.mkOption {
+                        type = lib.types.listOf lib.types.unspecified;
+                        default = [ ];
+                      };
+                      xdg.mimeApps.enable = lib.mkOption {
+                        type = lib.types.bool;
+                        default = false;
+                      };
+                      xdg.mimeApps.defaultApplications = lib.mkOption {
+                        type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+                        default = { };
+                      };
                     };
                     config.programs.firefoxnix = {
                       enable = true;
@@ -143,12 +159,17 @@
                         "nightly"
                       ];
                       separateProfiles = false;
+                      defaultBrowser = "beta";
                     };
                   }
                 ];
               };
               installed = map lib.getName hm.config.home.packages;
+              failed = lib.filter (a: !a.assertion) hm.config.assertions;
             in
+            assert failed == [ ];
+            assert hm.config.xdg.mimeApps.enable;
+            assert hm.config.xdg.mimeApps.defaultApplications."text/html" == [ "firefox-beta.desktop" ];
             assert
               installed == [
                 "firefox-beta-bin"
