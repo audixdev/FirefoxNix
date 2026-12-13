@@ -201,13 +201,18 @@ and hash for every edition and architecture. The
    Nightly, which signs only the tarballs, the tarball's own `.asc`). The
    signature must come from Mozilla's release key,
    `14F2 6682 D091 6CDD 81E3  7B6D 61B7 B526 D98F 0353`, kept in
-   [`mozilla-release-key.asc`](packages/firefox/mozilla-release-key.asc); an
-   edition that fails isn't updated;
+   [`mozilla-release-key.asc`](packages/firefox/mozilla-release-key.asc). That
+   fingerprint is also hardcoded in
+   [`update.py`](packages/firefox/update.py), which refuses a key file holding
+   any other key. An edition that fails isn't updated;
 3. builds each changed edition, and commits it only if the build succeeds;
 4. publishes one GitHub release (tagged by date, e.g. `v2026.12.13`) whenever
    Release, Beta, Developer Edition or ESR changed. Its title names what is
    new, and its notes list every edition's version with the new ones marked.
    Nightly updates alone don't make a release.
+
+If the workflow fails three runs in a row, it opens an issue labelled
+`updater-failure`, and closes it after the next successful run.
 
 To check a single edition by hand, open the workflow on the Actions tab, choose
 **Run workflow** and pick the edition (or `all`).
@@ -221,6 +226,26 @@ nix run .#update
 ```bash
 nix run .#update -- --edition beta
 ```
+
+### Signing key
+
+Mozilla signs with a subkey that it replaces every few years. Once the copy in
+`mozilla-release-key.asc` has expired, every update would fail its signature
+check. To prevent that, a [weekly workflow](.github/workflows/signing-key.yml)
+opens an issue labelled `signing-key` when the newest signing subkey is less
+than 60 days from expiring. To check the key yourself, or to refresh it from
+Mozilla's archive once a new subkey is out:
+
+```bash
+nix run .#update -- --check-key
+```
+
+```bash
+nix run .#update -- --refresh-key
+```
+
+A refreshed key file must still be the pinned key, so commit it after
+checking the diff.
 
 ## License
 

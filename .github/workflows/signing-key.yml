@@ -1,0 +1,70 @@
+name: Signing key
+
+# Mozilla signs releases with a subkey it rotates every few years. Warn well
+# before the copy in packages/firefox/mozilla-release-key.asc expires, so the
+# updater doesn't stop verifying (and updating) without notice.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays
+  push:
+    branches: [main]
+    paths: [packages/firefox/mozilla-release-key.asc]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+
+      # Fails if the key file isn't the pinned key, or its newest signing
+      # subkey expires within 60 days.
+      - name: Check key
+        id: check
+        run: |
+          set +e
+          nix run .#update -- --check-key --days 60 > result.txt 2>&1
+          status=$?
+          cat result.txt
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Open issue
+        if: steps.check.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The scheduled check of Mozilla's release signing key failed:"
+            echo
+            echo '```'
+            cat result.txt
+            echo '```'
+            echo
+            echo "Once the signing subkey expires, every update fails its signature check."
+            echo "If Mozilla has published a new subkey, refresh the key file and commit it:"
+            echo
+            echo '```bash'
+            echo 'nix run .#update -- --refresh-key'
+            echo '```'
+            echo
+            echo "If it reports the same expiry, Mozilla hasn't rotated yet; check again later."
+            echo
+            echo "Run: $RUN_URL"
+          } > body.md
+          .github/scripts/issue.sh open signing-key "Mozilla signing key expires soon" body.md
+          exit 1
+
+      - name: Close issue
+        if: steps.check.outputs.status == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/issue.sh close signing-key "Fixed: $(cat result.txt)"

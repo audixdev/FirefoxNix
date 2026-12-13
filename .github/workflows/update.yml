@@ -131,3 +131,55 @@ jobs:
         run: |
           echo "::error::These editions failed their signature check or build and were not updated:$FAILED"
           exit 1
+
+  # Open an issue once the updater has failed several runs in a row (e.g.
+  # Mozilla changed its archive layout), and close it once a run succeeds.
+  # One failure is often just a flaky download, so it waits for a streak.
+  alert:
+    needs: update
+    if: always() && needs.update.result != 'cancelled' && needs.update.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      THRESHOLD: 3
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Open issue after repeated failures
+        if: needs.update.result == 'failure'
+        run: |
+          # Earlier finished runs, newest first; this run is still in progress.
+          # Count the failures that directly precede it, skipping cancelled runs.
+          previous=$(gh run list --workflow update.yml --branch main --limit 30 \
+            --json databaseId,status,conclusion \
+            --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID and .status == \"completed\"
+                                and .conclusion != \"cancelled\" and .conclusion != \"skipped\")
+                   | .conclusion]
+                  | (map(. == \"failure\") | index(false)) // length")
+          streak=$((previous + 1))
+          echo "$streak failed run(s) in a row."
+          if [ "$streak" -lt "$THRESHOLD" ]; then
+            exit 0
+          fi
+
+          {
+            echo "The update workflow has failed $streak runs in a row."
+            echo
+            echo "Latest failed run: $RUN_URL"
+            echo
+            echo "Common causes: Mozilla changed its archive layout or product-details,"
+            echo "a signature check failed, or a new version doesn't build. The run's log"
+            echo "says which edition and step. This issue closes itself after the next"
+            echo "successful run."
+          } > body.md
+          .github/scripts/issue.sh open updater-failure "Firefox updater is failing" body.md
+
+      - name: Close issue
+        if: needs.update.result == 'success'
+        run: |
+          .github/scripts/issue.sh close updater-failure "Fixed: the updater succeeded in $RUN_URL."

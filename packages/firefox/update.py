@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -71,23 +72,18 @@ class BadSignature(Exception):
     """A file's GPG signature is missing, wrong, or not from Mozilla's key."""
 
 
-class Verifier:
-    """Checks detached signatures against Mozilla's pinned release key.
+class BadKey(Exception):
+    """A key file holds a key other than the pinned one."""
 
-    Signatures must come from a key whose primary fingerprint is
-    RELEASE_KEY_FINGERPRINT. The KEY file Mozilla publishes with each release
-    is imported too, so a newly rotated signing subkey works without a commit
-    here: gpg only accepts a subkey the primary key has signed, so that file
-    cannot add a key we would trust otherwise.
-    """
+
+class Gpg:
+    """GnuPG in a throwaway home directory."""
 
     def __init__(self, home: str) -> None:
         self.gpg = shutil.which("gpg")
         if self.gpg is None:
             sys.exit("gpg not found. Use `nix run .#update`, or install GnuPG.")
         self.home = home
-        self.imported: set[str] = set()
-        self.import_key(RELEASE_KEY_FILE.read_bytes())
 
     def run(self, *args: str, data: bytes | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -96,16 +92,74 @@ class Verifier:
             capture_output=True,
         )
 
-    def import_key(self, key: bytes) -> None:
-        self.run("--import", data=key)
+    def colons(self, *args: str, data: bytes | None = None) -> list[list[str]]:
+        result = self.run("--with-colons", "--fixed-list-mode", *args, data=data)
+        return [line.split(":") for line in result.stdout.decode(errors="replace").splitlines()]
+
+    def import_pinned(self, key: bytes, source: str) -> None:
+        """Import key, but only if every primary key in it is the pinned one.
+
+        Checked before import, so a key file swapped for another key (in this
+        repository or on Mozilla's archive) is refused outright, rather than
+        trusted until a signature fails.
+        """
+        primaries = []
+        records = self.colons("--show-keys", data=key)
+        for previous, record in zip(records, records[1:]):
+            if previous[0] == "pub" and record[0] == "fpr":
+                primaries.append(record[9])
+        if primaries != [RELEASE_KEY_FINGERPRINT]:
+            raise BadKey(
+                f"{source} holds {', '.join(primaries) or 'no key'}, "
+                f"not the pinned Mozilla release key {RELEASE_KEY_FINGERPRINT}."
+            )
+        self.run("--import", "--import-options", "import-minimal", data=key)
+
+    def signing_expiry(self) -> tuple[int | None, bool]:
+        """(Latest expiry among the pinned key's usable signing subkeys, any usable).
+
+        Only subkeys count: Mozilla keeps the primary key for certifying
+        subkeys and signs releases with a subkey it rotates every few years,
+        even though the primary key never expires and could sign. An expiry
+        of None means a usable signing subkey never expires.
+        """
+        expiries: list[int | None] = []
+        for record in self.colons("--list-keys", RELEASE_KEY_FINGERPRINT):
+            if record[0] != "sub":
+                continue
+            validity, expires, capabilities = record[1], record[6], record[11]
+            if validity in ("e", "r", "i", "d") or "s" not in capabilities:
+                continue  # expired, revoked, invalid, disabled, or can't sign
+            expiries.append(int(expires) if expires else None)
+        if not expiries:
+            return None, False
+        return (None if None in expiries else max(expiries)), True
+
+
+class Verifier(Gpg):
+    """Checks detached signatures against Mozilla's pinned release key.
+
+    Signatures must come from a key whose primary fingerprint is
+    RELEASE_KEY_FINGERPRINT. The KEY file Mozilla publishes with each release
+    is imported too, so a newly rotated signing subkey works before the key
+    file here is refreshed: gpg only accepts a subkey the primary key has
+    signed, and import_pinned refuses any other primary key.
+    """
+
+    def __init__(self, home: str) -> None:
+        super().__init__(home)
+        self.imported: set[str] = set()
+        self.import_pinned(RELEASE_KEY_FILE.read_bytes(), str(RELEASE_KEY_FILE))
 
     def import_key_from(self, url: str) -> None:
         if url not in self.imported:
+            self.imported.add(url)
             try:
-                self.import_key(fetch(url))
+                self.import_pinned(fetch(url), url)
             except NotPublished:
                 pass  # The pinned key file is still there.
-            self.imported.add(url)
+            except BadKey as error:
+                print(f"warning: {error} Ignoring it.", file=sys.stderr)
 
     def verify(self, signature: bytes, data_path: Path, what: str) -> None:
         with tempfile.NamedTemporaryFile(dir=self.home, suffix=".asc") as sig:
@@ -119,6 +173,65 @@ class Verifier:
         if result.returncode != 0 or not good or primaries != {RELEASE_KEY_FINGERPRINT}:
             details = result.stderr.decode(errors="replace").strip()
             raise BadSignature(f"{what}: signature check failed\n{details}")
+
+
+def latest_key_url(versions: dict) -> str:
+    """The KEY file next to the current Release, the newest Mozilla publishes."""
+    return f"{ARCHIVE}/firefox/releases/{versions['LATEST_FIREFOX_VERSION']}/KEY"
+
+
+def check_key(days: int) -> None:
+    """Exit non-zero if the pinned key file stops being usable within days."""
+    with tempfile.TemporaryDirectory(prefix="firefoxnix-key-") as home:
+        gpg = Gpg(home)
+        try:
+            gpg.import_pinned(RELEASE_KEY_FILE.read_bytes(), str(RELEASE_KEY_FILE))
+        except BadKey as error:
+            sys.exit(str(error))
+        expiry, usable = gpg.signing_expiry()
+
+    now = time.time()
+    if not usable:
+        sys.exit(
+            f"{RELEASE_KEY_FILE} has no usable signing subkey: every one has expired or been revoked.\n"
+            "Refresh it from Mozilla's archive with `nix run .#update -- --refresh-key`."
+        )
+    if expiry is None:
+        print(f"{RELEASE_KEY_FILE}: signing subkey never expires.")
+        return
+    left = (expiry - now) / 86400
+    date = time.strftime("%Y-%m-%d", time.gmtime(expiry))
+    if left < days:
+        sys.exit(
+            f"{RELEASE_KEY_FILE}: the newest signing subkey expires on {date}, in {left:.0f} days.\n"
+            "Refresh it from Mozilla's archive with `nix run .#update -- --refresh-key`."
+        )
+    print(f"{RELEASE_KEY_FILE}: signing subkey valid until {date} ({left:.0f} days).")
+
+
+def refresh_key() -> None:
+    """Replace the key file with the newest copy of the pinned key on the archive."""
+    url = latest_key_url(json.loads(fetch(PRODUCT_DETAILS)))
+    with tempfile.TemporaryDirectory(prefix="firefoxnix-key-") as home:
+        gpg = Gpg(home)
+        try:
+            gpg.import_pinned(fetch(url), url)
+        except BadKey as error:
+            sys.exit(str(error))
+        expiry, _ = gpg.signing_expiry()
+        exported = gpg.run(
+            "--armor", "--export-options", "export-minimal", "--export", RELEASE_KEY_FINGERPRINT
+        ).stdout
+    # Check what is about to be written, the same way it will be read.
+    with tempfile.TemporaryDirectory(prefix="firefoxnix-key-") as home:
+        Gpg(home).import_pinned(exported, "exported key")
+    if exported == RELEASE_KEY_FILE.read_bytes():
+        print(f"{RELEASE_KEY_FILE} already matches {url}.")
+    else:
+        RELEASE_KEY_FILE.write_bytes(exported)
+        print(f"Updated {RELEASE_KEY_FILE} from {url}.")
+    date = "never" if expiry is None else time.strftime("%Y-%m-%d", time.gmtime(expiry))
+    print(f"Newest signing subkey expires: {date}.")
 
 
 def sri(hex_digest: str) -> str:
@@ -236,6 +349,19 @@ def main() -> None:
         choices=[*EDITIONS, "all"],
         help="edition to update; repeat for several (default: all)",
     )
+    parser.add_argument(
+        "--check-key",
+        action="store_true",
+        help="only check that the pinned key file is the pinned key and won't expire soon",
+    )
+    parser.add_argument(
+        "--days", type=int, default=60, help="warning window for --check-key (default: 60)"
+    )
+    parser.add_argument(
+        "--refresh-key",
+        action="store_true",
+        help="only refresh the pinned key file from Mozilla's archive",
+    )
     args = parser.parse_args()
     selected = args.edition or ["all"]
     editions = list(EDITIONS) if "all" in selected else selected
@@ -244,12 +370,25 @@ def main() -> None:
     # the read-only Nix store.
     if not SOURCES_FILE.exists():
         sys.exit(f"{SOURCES_FILE} not found. Run this from the repository root.")
+    if args.check_key:
+        check_key(args.days)
+        return
+    if args.refresh_key:
+        refresh_key()
+        return
     data = json.loads(SOURCES_FILE.read_text())
 
     versions = json.loads(fetch(PRODUCT_DETAILS))
 
     with tempfile.TemporaryDirectory(prefix="firefoxnix-update-") as work:
-        failed = update(editions, data, versions, Verifier(work), Path(work))
+        try:
+            verifier = Verifier(work)
+        except BadKey as error:
+            sys.exit(str(error))
+        # Nightly's folders carry no KEY file; borrow Release's, in case the
+        # signing subkey was rotated after the key file here was refreshed.
+        verifier.import_key_from(latest_key_url(versions))
+        failed = update(editions, data, versions, verifier, Path(work))
 
     # Keep a stable order, so diffs stay small.
     ordered = {edition: data[edition] for edition in EDITIONS if edition in data}
