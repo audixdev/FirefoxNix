@@ -1,0 +1,68 @@
+{
+  "release": {
+    "version": "162.0",
+    "sources": {
+      "x86_64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/releases/162.0/linux-x86_64/en-US/firefox-162.0.tar.xz",
+        "hash": "sha256-PNAVsqQqKuZ5aAv8cRw/zB4Y78dsDBqR46AgtaF0fAM="
+      },
+      "aarch64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/releases/162.0/linux-aarch64/en-US/firefox-162.0.tar.xz",
+        "hash": "sha256-M7qG3b82H8xV5j3EEzNw3i7SpG1R99h711OTaqVNA/8="
+      }
+    }
+  },
+  "beta": {
+    "version": "163.0b3",
+    "sources": {
+      "x86_64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/releases/163.0b3/linux-x86_64/en-US/firefox-163.0b3.tar.xz",
+        "hash": "sha256-yEWG0gU/ZOFWZjHTYvHv9dBT4AqxsyVpMBUEJPbNT/o="
+      },
+      "aarch64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/releases/163.0b3/linux-aarch64/en-US/firefox-163.0b3.tar.xz",
+        "hash": "sha256-lB8c9zhvL7YCYxJ+Nlj8n+nGzUCgSHKftJxzOsRW5I8="
+      }
+    }
+  },
+  "devedition": {
+    "version": "163.0b3",
+    "sources": {
+      "x86_64-linux": {
+        "url": "https://archive.mozilla.org/pub/devedition/releases/163.0b3/linux-x86_64/en-US/firefox-163.0b3.tar.xz",
+        "hash": "sha256-mhcHzT9nGJRXrKR0/9l7Ax1VFS4/eIRgr5OtYLjNs5Y="
+      },
+      "aarch64-linux": {
+        "url": "https://archive.mozilla.org/pub/devedition/releases/163.0b3/linux-aarch64/en-US/firefox-163.0b3.tar.xz",
+        "hash": "sha256-uW4KN5t7f9s/f3fPK3vS+Z/P/qsGS/XS5cfXd335EVU="
+      }
+    }
+  },
+  "esr": {
+    "version": "153.9.0esr",
+    "sources": {
+      "x86_64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/releases/153.9.0esr/linux-x86_64/en-US/firefox-153.9.0esr.tar.xz",
+        "hash": "sha256-WdMkVpKrRSK6xQqP4G1V5Xg/lf4LrpQWvJOxE9PYvJk="
+      },
+      "aarch64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/releases/153.9.0esr/linux-aarch64/en-US/firefox-153.9.0esr.tar.xz",
+        "hash": "sha256-h6PQawc3JY8XIuwEU4l6WjdezWn3aqDO4Rnkm0AN/cQ="
+      }
+    }
+  },
+  "nightly": {
+    "version": "164.0a1",
+    "buildId": "20261212214817",
+    "sources": {
+      "x86_64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-12-21-48-17-mozilla-central/firefox-164.0a1.en-US.linux-x86_64.tar.xz",
+        "hash": "sha256-aqAsOUlDbTfPy/VI5XQoCEy5YQ3RvL/3bjI51fA91RI="
+      },
+      "aarch64-linux": {
+        "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-12-21-48-17-mozilla-central/firefox-164.0a1.en-US.linux-aarch64.tar.xz",
+        "hash": "sha256-QxZGQhtSPxkLXq/bhcgZ+1ZA+VcLnEn9Mf1c6OUqr7Q="
+      }
+    }
+  }
+}

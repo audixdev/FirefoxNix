@@ -1,0 +1,143 @@
+name: Update Firefox
+
+on:
+  schedule:
+    # 18:07/21:07 UTC to check for any morning/early-afternoon (US) drops (evening in Berlin).
+    # 00:07/04:07 UTC to check for end-of-day (US) drops; results ready before Berlin morning.
+    - cron: "7 0,4,18,21 * * *"
+  workflow_dispatch: # the "Run workflow" button on the Actions tab
+    inputs:
+      edition:
+        description: Edition to check
+        type: choice
+        default: all
+        options:
+          - all
+          - release
+          - beta
+          - devedition
+          - nightly
+          - esr
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+
+      # Scheduled runs check every edition; manual runs the one picked.
+      # Each edition is updated, built and committed on its own, so one that
+      # fails to build does not hold back the others.
+      - name: Update, build and commit
+        id: update
+        env:
+          SELECTED: ${{ inputs.edition || 'all' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ "$SELECTED" = all ]; then
+            editions="release beta devedition nightly esr"
+          else
+            editions="$SELECTED"
+          fi
+
+          sources=packages/firefox/sources.json
+          failed=""
+          releases=""
+
+          for edition in $editions; do
+            attr=$(nix eval --raw ".#lib.editions.$edition")
+            old=$(jq -r --arg e "$edition" '.[$e] | if . == null then "nothing" else .version + (if .buildId then " (" + .buildId + ")" else "" end) end' "$sources")
+
+            echo "::group::$edition"
+            python3 packages/firefox/update.py --edition "$edition"
+            version=$(jq -r --arg e "$edition" '.[$e].version // empty' "$sources")
+            new=$(jq -r --arg e "$edition" '.[$e] | if . == null then "nothing" else .version + (if .buildId then " (" + .buildId + ")" else "" end) end' "$sources")
+
+            changed=false
+            git diff --quiet "$sources" || changed=true
+
+            # Checked separately from "changed", so the first run, a manual
+            # version bump, or a previously failed release still gets one.
+            # Nightly gets no releases.
+            missing=false
+            if [ "$edition" != nightly ] && [ -n "$version" ] \
+              && ! gh release view "$attr-$version" > /dev/null 2>&1; then
+              missing=true
+            fi
+
+            # Only commit and release versions that actually build.
+            if [ "$changed" = true ] || [ "$missing" = true ]; then
+              if nix build --print-build-logs --no-link ".#$attr"; then
+                if [ "$changed" = true ]; then
+                  git commit -m "$attr: $old -> $new" "$sources"
+                fi
+                if [ "$missing" = true ]; then
+                  releases="$releases $edition:$attr:$version"
+                fi
+              else
+                echo "::error::$attr $new failed to build; not updating it."
+                git checkout -- "$sources"
+                failed="$failed $attr"
+              fi
+            fi
+            echo "::endgroup::"
+          done
+
+          echo "releases=$releases" >> "$GITHUB_OUTPUT"
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+
+      - name: Push
+        run: |
+          if [ -n "$(git log '@{u}..HEAD' --oneline)" ]; then
+            git push
+          else
+            echo "Nothing to push."
+          fi
+
+      - name: Create releases
+        if: steps.update.outputs.releases != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ steps.update.outputs.releases }}
+        run: |
+          for item in $RELEASES; do
+            IFS=: read -r edition attr version <<< "$item"
+            case "$edition" in
+              release) name="Firefox" ;;
+              beta) name="Firefox Beta" ;;
+              devedition) name="Firefox Developer Edition" ;;
+              esr) name="Firefox ESR" ;;
+            esac
+            # Only Release becomes the repository's "latest" release, so the
+            # README badge tracks it.
+            latest=false
+            [ "$edition" = release ] && latest=true
+
+            gh release create "$attr-$version" \
+              --target "$(git rev-parse HEAD)" \
+              --title "$name $version" \
+              --latest="$latest" \
+              --notes "FirefoxNix now ships $name $version.
+
+          Update with \`nix flake update firefoxnix\`, then rebuild your system."
+          done
+
+      - name: Report failed builds
+        if: steps.update.outputs.failed != ''
+        env:
+          FAILED: ${{ steps.update.outputs.failed }}
+        run: |
+          echo "::error::These editions failed to build and were not updated:$FAILED"
+          exit 1
