@@ -24,6 +24,8 @@
   command, menu entry and icon.
 - **Up to date:** new builds are checked for several times a day.
 - **Separate profiles:** editions never upgrade or lock each other's profile.
+- **Signature-checked:** every build's hash is checked against Mozilla's GPG
+  signature, from a pinned release key, before it is pinned.
 - **Two architectures:** `x86_64-linux` and `aarch64-linux`.
 - **NixOS and Home Manager modules:** one line to enable.
 - **No `allowUnfree` needed:** the flake allows just these packages.
@@ -110,7 +112,7 @@ It takes the same options as the NixOS module.
 |---|---|---|
 | `programs.firefoxnix.enable` | `false` | Install the selected editions. |
 | `programs.firefoxnix.editions` | `[ "release" ]` | Any of `release`, `beta`, `devedition`, `nightly`, `esr`. |
-| `programs.firefoxnix.separateProfiles` | `true` | Open each edition in its own profile (see below). |
+| `programs.firefoxnix.separateProfiles` | `true` | Open each edition in its own profile (see below). `true`/`false` for all, or per edition: `{ release = false; }`. |
 | `programs.firefoxnix.defaultBrowser` | `null` | Edition to make the default browser, e.g. `"nightly"` (see below). |
 | `programs.firefoxnix.packages` | (read-only) | The packages installed for the selected editions. |
 
@@ -153,6 +155,16 @@ first launch:
 Passing `-P <name>`, `--profile <path>` or `--ProfileManager` yourself overrides
 this, so the "Profile Manager" menu action and extra profiles still work.
 
+To choose per edition, pass an attribute set instead of a boolean. Editions you
+leave out keep their own profile:
+
+```nix
+programs.firefoxnix.separateProfiles = {
+  release = false; # plain `firefox`, as nixpkgs' Firefox behaves
+  esr = false;
+};
+```
+
 ### Policies, extensions and flags
 
 The packages are built with nixpkgs' `wrapFirefox`, so they read system-wide
@@ -185,8 +197,14 @@ and hash for every edition and architecture. The
    [product-details](https://product-details.mozilla.org/1.0/firefox_versions.json),
    and URLs and SHA-256 hashes from
    [archive.mozilla.org](https://archive.mozilla.org/pub/firefox/);
-2. builds each changed edition, and commits it only if the build succeeds;
-3. publishes one GitHub release (tagged by date, e.g. `v2026.12.13`) whenever
+2. checks each hash against Mozilla's GPG signature (`SHA256SUMS.asc`, or for
+   Nightly, which signs only the tarballs, the tarball's own `.asc`). The
+   signature must come from Mozilla's release key,
+   `14F2 6682 D091 6CDD 81E3  7B6D 61B7 B526 D98F 0353`, kept in
+   [`mozilla-release-key.asc`](packages/firefox/mozilla-release-key.asc); an
+   edition that fails isn't updated;
+3. builds each changed edition, and commits it only if the build succeeds;
+4. publishes one GitHub release (tagged by date, e.g. `v2026.12.13`) whenever
    Release, Beta, Developer Edition or ESR changed. Its title names what is
    new, and its notes list every edition's version with the new ones marked.
    Nightly updates alone don't make a release.

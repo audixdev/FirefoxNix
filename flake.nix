@@ -70,6 +70,7 @@
             type = "app";
             program = lib.getExe (
               pkgs.writeShellScriptBin "firefoxnix-update" ''
+                export PATH=${lib.makeBinPath [ pkgs.gnupg ]}:$PATH
                 exec ${pkgs.python3}/bin/python3 ${./packages/firefox/update.py} "$@"
               ''
             );
@@ -158,17 +159,24 @@
                         "beta"
                         "nightly"
                       ];
-                      separateProfiles = false;
+                      separateProfiles.nightly = false;
                       defaultBrowser = "beta";
                     };
                   }
                 ];
               };
               installed = map lib.getName hm.config.home.packages;
+              # Packages with their own profile wrap the plain package.
+              separate = map (pkg: pkg ? wrapped) hm.config.home.packages;
               failed = lib.filter (a: !a.assertion) hm.config.assertions;
             in
             assert failed == [ ];
             assert hm.config.xdg.mimeApps.enable;
+            assert
+              separate == [
+                true
+                false
+              ];
             assert hm.config.xdg.mimeApps.defaultApplications."text/html" == [ "firefox-beta.desktop" ];
             assert
               installed == [

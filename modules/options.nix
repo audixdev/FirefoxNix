@@ -12,6 +12,9 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   available =
     self.packages.${system} or (throw "FirefoxNix only supports x86_64-linux and aarch64-linux");
+  unknownProfileEditions = lib.optionals (builtins.isAttrs cfg.separateProfiles) (
+    lib.filter (edition: !(self.lib.editions ? ${edition})) (builtins.attrNames cfg.separateProfiles)
+  );
 in
 {
   options.programs.firefoxnix = {
@@ -35,13 +38,20 @@ in
     };
 
     separateProfiles = lib.mkOption {
-      type = lib.types.bool;
+      type = lib.types.either lib.types.bool (lib.types.attrsOf lib.types.bool);
       default = true;
+      example = {
+        release = false;
+        nightly = true;
+      };
       description = ''
         Open each edition in its own profile (`default` for Release, the
         edition's command name for the others), created on first launch. This
         stops editions from upgrading or locking each other's profiles. Passing
         `-P`, `--profile` or `--ProfileManager` still works as usual.
+
+        Either one value for every edition, or an attribute set keyed by
+        edition name; editions left out of it get `true`.
       '';
     };
 
@@ -72,6 +82,13 @@ in
 
   config.assertions = [
     {
+      assertion = !cfg.enable || unknownProfileEditions == [ ];
+      message = ''
+        programs.firefoxnix.separateProfiles names unknown editions: ${toString unknownProfileEditions}.
+        Use any of: ${toString (builtins.attrNames self.lib.editions)}.
+      '';
+    }
+    {
       assertion =
         !cfg.enable || cfg.defaultBrowser == null || builtins.elem cfg.defaultBrowser cfg.editions;
       message = ''
@@ -97,7 +114,11 @@ in
       name = self.lib.editions.${edition};
     in
     (available.${name} or (throw "FirefoxNix: ${edition} is not available on ${system}")).override {
-      separateProfile = cfg.separateProfiles;
+      separateProfile =
+        if builtins.isBool cfg.separateProfiles then
+          cfg.separateProfiles
+        else
+          cfg.separateProfiles.${edition} or true;
     }
   ) (lib.unique cfg.editions);
 }

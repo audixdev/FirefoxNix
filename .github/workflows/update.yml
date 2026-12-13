@@ -62,7 +62,14 @@ jobs:
             old=$(jq -r --arg e "$edition" "$describe" "$sources")
 
             echo "::group::$edition"
-            python3 packages/firefox/update.py --edition "$edition"
+            # Fails on network errors or a bad GPG signature.
+            if ! nix run .#update -- --edition "$edition"; then
+              echo "::error::$attr: update or signature check failed; not updating it."
+              git checkout -- "$sources"
+              failed="$failed $attr"
+              echo "::endgroup::"
+              continue
+            fi
             new=$(jq -r --arg e "$edition" "$describe" "$sources")
 
             # Only commit versions that actually build.
@@ -122,5 +129,5 @@ jobs:
         env:
           FAILED: ${{ steps.update.outputs.failed }}
         run: |
-          echo "::error::These editions failed to build and were not updated:$FAILED"
+          echo "::error::These editions failed their signature check or build and were not updated:$FAILED"
           exit 1
