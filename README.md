@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/audixdev/FirefoxNix/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/audixdev/FirefoxNix/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a>
-  <a href="https://github.com/audixdev/FirefoxNix/releases/latest"><img src="https://img.shields.io/github/v/release/audixdev/FirefoxNix?label=Firefox&color=ff7139" alt="Firefox version"></a>
+  <a href="https://github.com/audixdev/FirefoxNix/releases/latest"><img src="https://img.shields.io/github/v/release/audixdev/FirefoxNix?label=release" alt="Latest release"></a>
   <a href="https://wiki.nixos.org/wiki/Flakes"><img src="https://img.shields.io/badge/nix-flake-5277C3?logo=nixos&logoColor=white" alt="Nix flake"></a>
   <img src="https://img.shields.io/badge/platforms-x86__64%20%7C%20aarch64-informational" alt="Platforms: x86_64, aarch64">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/audixdev/FirefoxNix" alt="License: GPL-3.0"></a>
@@ -30,13 +30,13 @@
 
 ## Editions
 
-| Edition | `editions` value | Command | Package |
-|---|---|---|---|
-| Firefox | `release` | `firefox` | `firefox` (default) |
-| Firefox Beta | `beta` | `firefox-beta` | `firefox-beta` |
-| Firefox Developer Edition | `devedition` | `firefox-devedition` | `firefox-devedition` |
-| Firefox Nightly | `nightly` | `firefox-nightly` | `firefox-nightly` |
-| Firefox ESR | `esr` | `firefox-esr` | `firefox-esr` |
+| Edition | `editions` value | Command | Package | Version |
+|---|---|---|---|---|
+| Firefox | `release` | `firefox` | `firefox` (default) | ![](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faudixdev%2FFirefoxNix%2Fmain%2Fpackages%2Ffirefox%2Fsources.json&query=%24.release.version&label=&color=ff7139) |
+| Firefox Beta | `beta` | `firefox-beta` | `firefox-beta` | ![](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faudixdev%2FFirefoxNix%2Fmain%2Fpackages%2Ffirefox%2Fsources.json&query=%24.beta.version&label=&color=ff7139) |
+| Firefox Developer Edition | `devedition` | `firefox-devedition` | `firefox-devedition` | ![](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faudixdev%2FFirefoxNix%2Fmain%2Fpackages%2Ffirefox%2Fsources.json&query=%24.devedition.version&label=&color=0060df) |
+| Firefox Nightly | `nightly` | `firefox-nightly` | `firefox-nightly` | ![](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faudixdev%2FFirefoxNix%2Fmain%2Fpackages%2Ffirefox%2Fsources.json&query=%24.nightly.version&label=&color=7542e5) |
+| Firefox ESR | `esr` | `firefox-esr` | `firefox-esr` | ![](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faudixdev%2FFirefoxNix%2Fmain%2Fpackages%2Ffirefox%2Fsources.json&query=%24.esr.version&label=&color=ff7139) |
 
 ## Quick start
 
@@ -164,8 +164,10 @@ and hash for every edition and architecture. The
    and URLs and SHA-256 hashes from
    [archive.mozilla.org](https://archive.mozilla.org/pub/firefox/);
 2. builds each changed edition, and commits it only if the build succeeds;
-3. publishes a GitHub release for each new Release, Beta, Developer Edition
-   and ESR version (not for Nightly).
+3. publishes one GitHub release (tagged by date, e.g. `v2026.12.13`) whenever
+   Release, Beta, Developer Edition or ESR changed. Its title names what is
+   new, and its notes list every edition's version with the new ones marked.
+   Nightly updates alone don't make a release.
 
 To check a single edition by hand, open the workflow on the Actions tab, choose
 **Run workflow** and pick the edition (or `all`).

@@ -41,7 +41,6 @@ jobs:
         id: update
         env:
           SELECTED: ${{ inputs.edition || 'all' }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -53,39 +52,23 @@ jobs:
           fi
 
           sources=packages/firefox/sources.json
+          # $e is a jq variable, not a shell one.
+          # shellcheck disable=SC2016
+          describe='.[$e] | if . == null then "nothing" else .version + (if .buildId then " (" + .buildId + ")" else "" end) end'
           failed=""
-          releases=""
 
           for edition in $editions; do
             attr=$(nix eval --raw ".#lib.editions.$edition")
-            old=$(jq -r --arg e "$edition" '.[$e] | if . == null then "nothing" else .version + (if .buildId then " (" + .buildId + ")" else "" end) end' "$sources")
+            old=$(jq -r --arg e "$edition" "$describe" "$sources")
 
             echo "::group::$edition"
             python3 packages/firefox/update.py --edition "$edition"
-            version=$(jq -r --arg e "$edition" '.[$e].version // empty' "$sources")
-            new=$(jq -r --arg e "$edition" '.[$e] | if . == null then "nothing" else .version + (if .buildId then " (" + .buildId + ")" else "" end) end' "$sources")
+            new=$(jq -r --arg e "$edition" "$describe" "$sources")
 
-            changed=false
-            git diff --quiet "$sources" || changed=true
-
-            # Checked separately from "changed", so the first run, a manual
-            # version bump, or a previously failed release still gets one.
-            # Nightly gets no releases.
-            missing=false
-            if [ "$edition" != nightly ] && [ -n "$version" ] \
-              && ! gh release view "$attr-$version" > /dev/null 2>&1; then
-              missing=true
-            fi
-
-            # Only commit and release versions that actually build.
-            if [ "$changed" = true ] || [ "$missing" = true ]; then
+            # Only commit versions that actually build.
+            if ! git diff --quiet "$sources"; then
               if nix build --print-build-logs --no-link ".#$attr"; then
-                if [ "$changed" = true ]; then
-                  git commit -m "$attr: $old -> $new" "$sources"
-                fi
-                if [ "$missing" = true ]; then
-                  releases="$releases $edition:$attr:$version"
-                fi
+                git commit -m "$attr: $old -> $new" "$sources"
               else
                 echo "::error::$attr $new failed to build; not updating it."
                 git checkout -- "$sources"
@@ -95,7 +78,6 @@ jobs:
             echo "::endgroup::"
           done
 
-          echo "releases=$releases" >> "$GITHUB_OUTPUT"
           echo "failed=$failed" >> "$GITHUB_OUTPUT"
 
       - name: Push
@@ -106,33 +88,34 @@ jobs:
             echo "Nothing to push."
           fi
 
-      - name: Create releases
-        if: steps.update.outputs.releases != ''
+      # One release per update, listing every edition's version and marking
+      # the new ones. Compared with the latest release rather than this run's
+      # commits, so the first run, a manual version bump, or a previously
+      # failed release still gets one. Nightly alone never makes a release.
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASES: ${{ steps.update.outputs.releases }}
         run: |
-          for item in $RELEASES; do
-            IFS=: read -r edition attr version <<< "$item"
-            case "$edition" in
-              release) name="Firefox" ;;
-              beta) name="Firefox Beta" ;;
-              devedition) name="Firefox Developer Edition" ;;
-              esr) name="Firefox ESR" ;;
-            esac
-            # Only Release becomes the repository's "latest" release, so the
-            # README badge tracks it.
-            latest=false
-            [ "$edition" = release ] && latest=true
+          previous=$(gh release view --json body --jq .body 2> /dev/null \
+            | sed -n 's/^<!-- firefoxnix-versions: \(.*\) -->$/\1/p' || true)
 
-            gh release create "$attr-$version" \
-              --target "$(git rev-parse HEAD)" \
-              --title "$name $version" \
-              --latest="$latest" \
-              --notes "FirefoxNix now ships $name $version.
+          if ! python3 .github/scripts/release_notes.py \
+            packages/firefox/sources.json "$previous" notes.md title.txt; then
+            exit 0
+          fi
 
-          Update with \`nix flake update firefoxnix\`, then rebuild your system."
+          # Date tags, with a counter when there is more than one a day.
+          tag="v$(date -u +%Y.%m.%d)"
+          n=1
+          while gh release view "$tag" > /dev/null 2>&1; do
+            n=$((n + 1))
+            tag="v$(date -u +%Y.%m.%d).$n"
           done
+
+          gh release create "$tag" \
+            --target "$(git rev-parse HEAD)" \
+            --title "$(cat title.txt)" \
+            --notes-file notes.md
 
       - name: Report failed builds
         if: steps.update.outputs.failed != ''
