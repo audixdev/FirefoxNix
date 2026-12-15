@@ -13,15 +13,15 @@
     }
   },
   "beta": {
-    "version": "163.0b3",
+    "version": "163.0b4",
     "sources": {
       "x86_64-linux": {
-        "url": "https://archive.mozilla.org/pub/firefox/releases/163.0b3/linux-x86_64/en-US/firefox-163.0b3.tar.xz",
-        "hash": "sha256-yEWG0gU/ZOFWZjHTYvHv9dBT4AqxsyVpMBUEJPbNT/o="
+        "url": "https://archive.mozilla.org/pub/firefox/releases/163.0b4/linux-x86_64/en-US/firefox-163.0b4.tar.xz",
+        "hash": "sha256-k3Hr5O5K+syTCOTkEknOUE7j4a8b651ATSr0wBOJr5s="
       },
       "aarch64-linux": {
-        "url": "https://archive.mozilla.org/pub/firefox/releases/163.0b3/linux-aarch64/en-US/firefox-163.0b3.tar.xz",
-        "hash": "sha256-lB8c9zhvL7YCYxJ+Nlj8n+nGzUCgSHKftJxzOsRW5I8="
+        "url": "https://archive.mozilla.org/pub/firefox/releases/163.0b4/linux-aarch64/en-US/firefox-163.0b4.tar.xz",
+        "hash": "sha256-gClbyuQbIV5xnBHeKVgUMtMUFdbZe0LtknfaovxcLzM="
       }
     }
   },
