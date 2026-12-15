@@ -26,15 +26,15 @@
     }
   },
   "devedition": {
-    "version": "163.0b3",
+    "version": "163.0b4",
     "sources": {
       "x86_64-linux": {
-        "url": "https://archive.mozilla.org/pub/devedition/releases/163.0b3/linux-x86_64/en-US/firefox-163.0b3.tar.xz",
-        "hash": "sha256-mhcHzT9nGJRXrKR0/9l7Ax1VFS4/eIRgr5OtYLjNs5Y="
+        "url": "https://archive.mozilla.org/pub/devedition/releases/163.0b4/linux-x86_64/en-US/firefox-163.0b4.tar.xz",
+        "hash": "sha256-flX0ECZW1EfHwNE7742hBJs/anwv0t0z0XP4nJ3hFDI="
       },
       "aarch64-linux": {
-        "url": "https://archive.mozilla.org/pub/devedition/releases/163.0b3/linux-aarch64/en-US/firefox-163.0b3.tar.xz",
-        "hash": "sha256-uW4KN5t7f9s/f3fPK3vS+Z/P/qsGS/XS5cfXd335EVU="
+        "url": "https://archive.mozilla.org/pub/devedition/releases/163.0b4/linux-aarch64/en-US/firefox-163.0b4.tar.xz",
+        "hash": "sha256-K40+Oebpk/V87LI7G4gla2vKhP4MonmYBjvu6f4MRlk="
       }
     }
   },
