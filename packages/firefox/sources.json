@@ -1,14 +1,14 @@
 {
   "release": {
-    "version": "162.0",
+    "version": "162.0.1",
     "sources": {
       "x86_64-linux": {
-        "url": "https://archive.mozilla.org/pub/firefox/releases/162.0/linux-x86_64/en-US/firefox-162.0.tar.xz",
-        "hash": "sha256-PNAVsqQqKuZ5aAv8cRw/zB4Y78dsDBqR46AgtaF0fAM="
+        "url": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/linux-x86_64/en-US/firefox-162.0.1.tar.xz",
+        "hash": "sha256-C7ofjDwBh/Gh//feB/9OslplJOuO0t6NY4ou7R4xDRo="
       },
       "aarch64-linux": {
-        "url": "https://archive.mozilla.org/pub/firefox/releases/162.0/linux-aarch64/en-US/firefox-162.0.tar.xz",
-        "hash": "sha256-M7qG3b82H8xV5j3EEzNw3i7SpG1R99h711OTaqVNA/8="
+        "url": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/linux-aarch64/en-US/firefox-162.0.1.tar.xz",
+        "hash": "sha256-TpTtQzD/RrasvNiUVMZUg/hAO7SMsFE9aKAX7GLz2XA="
       }
     }
   },
