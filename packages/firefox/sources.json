@@ -53,15 +53,15 @@
   },
   "nightly": {
     "version": "164.0a1",
-    "buildId": "20261225213827",
+    "buildId": "20261226094350",
     "sources": {
       "x86_64-linux": {
-        "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-25-21-38-27-mozilla-central/firefox-164.0a1.en-US.linux-x86_64.tar.xz",
-        "hash": "sha256-25whZBCGAKwVqK2MyU2vMiIANjkgw36Qys9N6QVNtYk="
+        "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-26-09-43-50-mozilla-central/firefox-164.0a1.en-US.linux-x86_64.tar.xz",
+        "hash": "sha256-ggz7/gfD7q/M/zsixzuWYjua34Wd+0JOLobGlJFdT1g="
       },
       "aarch64-linux": {
-        "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-25-21-38-27-mozilla-central/firefox-164.0a1.en-US.linux-aarch64.tar.xz",
-        "hash": "sha256-ZM/AznCXyw9z1N5aIP4Ah2x2KqJhJN/pPOcleOZSTgA="
+        "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-26-09-43-50-mozilla-central/firefox-164.0a1.en-US.linux-aarch64.tar.xz",
+        "hash": "sha256-lyxlsji++Scn0oyZY/lJsgO8F5j5UcIjcxPGOKDaMIs="
       }
     }
   }
